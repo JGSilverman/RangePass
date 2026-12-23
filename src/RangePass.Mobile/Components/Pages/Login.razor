@@ -69,7 +69,7 @@
     {
         await Auth.InitializeAsync();
         if (Auth.IsSignedIn)
-            Navigation.NavigateTo("", replace: true);
+            Navigation.NavigateTo("armory", replace: true);
     }
 
     private async Task SignInAsync()
@@ -81,7 +81,7 @@
 
         _isBusy = false;
         if (result.Succeeded)
-            Navigation.NavigateTo("", replace: true);
+            Navigation.NavigateTo("armory", replace: true);
         else
             _error = result.Error;
     }

@@ -41,3 +41,45 @@ Content-Type: application/json
 {
   "refreshToken": "{{login.response.body.refreshToken}}"
 }
+
+###
+
+# Add a firearm (serialNumber and nickname are optional)
+# @name createFirearm
+POST {{host}}/api/v1/firearms
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "make": "Glock",
+  "model": "19 Gen 5",
+  "serialNumber": "ABC123",
+  "nickname": "Carry 19"
+}
+
+###
+
+GET {{host}}/api/v1/firearms
+Authorization: Bearer {{login.response.body.accessToken}}
+
+###
+
+GET {{host}}/api/v1/firearms/{{createFirearm.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+###
+
+PUT {{host}}/api/v1/firearms/{{createFirearm.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "make": "Glock",
+  "model": "19X",
+  "nickname": "Range gun"
+}
+
+###
+
+DELETE {{host}}/api/v1/firearms/{{createFirearm.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
