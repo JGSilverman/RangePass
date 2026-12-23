@@ -1,13 +1,83 @@
 ﻿@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@inject AuthService Auth
+@implements IDisposable
 
-<div class="page">
-    <div class="sidebar">
+<MudThemeProvider Theme="RangePassTheme.Theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                       Color="Color.Inherit"
+                       Edge="Edge.Start"
+                       OnClick="ToggleDrawer"
+                       aria-label="Open menu" />
+        <MudLink Href="" Color="Color.Inherit" Underline="Underline.None" Class="ml-2">
+            <MudText Typo="Typo.h6">RangePass</MudText>
+        </MudLink>
+        <MudSpacer />
+        @if (Auth.IsSignedIn)
+        {
+            <MudButton Variant="Variant.Text"
+                       Color="Color.Inherit"
+                       StartIcon="@Icons.Material.Filled.Logout"
+                       OnClick="SignOutAsync">
+                Sign out
+            </MudButton>
+        }
+    </MudAppBar>
+
+    @* A temporary (overlay) drawer suits a phone-first app: it stays out of the way until opened. *@
+    <MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Temporary" Elevation="2">
+        <MudDrawerHeader>
+            <MudText Typo="Typo.h6" Color="Color.Primary">RangePass</MudText>
+        </MudDrawerHeader>
         <NavMenu />
-    </div>
+    </MudDrawer>
 
-    <main>
-        <article class="content px-4">
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="py-6">
             @Body
-        </article>
-    </main>
-</div>
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        Auth.AuthenticationChanged += OnAuthenticationChanged;
+        await Auth.InitializeAsync();
+    }
+
+    private void OnAuthenticationChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SignOutAsync()
+    {
+        await Auth.SignOutAsync();
+        Navigation.NavigateTo("login", replace: true);
+    }
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    // Close the drawer after choosing a destination or signing out.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (!_drawerOpen)
+            return;
+
+        _drawerOpen = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        Auth.AuthenticationChanged -= OnAuthenticationChanged;
+    }
+}

@@ -1,0 +1,98 @@
+@page "/login"
+@using System.ComponentModel.DataAnnotations
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<MudText Typo="Typo.h4" Class="mb-2">Keep every visit in one place</MudText>
+<MudText Typo="Typo.body1" Class="mud-text-secondary mb-6">
+    A private journal for your range visits and supporting evidence.
+</MudText>
+
+<MudPaper Outlined="true" Class="pa-6">
+    <EditForm Model="_form" OnValidSubmit="SignInAsync" FormName="login">
+        <DataAnnotationsValidator />
+        <MudStack Spacing="4">
+            <MudTextField @bind-Value="_form.Email"
+                          For="() => _form.Email"
+                          Label="Email"
+                          InputType="InputType.Email"
+                          Variant="Variant.Outlined"
+                          autocomplete="email" />
+
+            <MudTextField @bind-Value="_form.Password"
+                          For="() => _form.Password"
+                          Label="Password"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                          AdornmentAriaLabel="@(_showPassword ? "Hide password" : "Show password")"
+                          OnAdornmentClick="() => _showPassword = !_showPassword"
+                          autocomplete="current-password" />
+
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+            }
+
+            <MudButton ButtonType="ButtonType.Submit"
+                       Variant="Variant.Filled"
+                       Color="Color.Secondary"
+                       Size="Size.Large"
+                       FullWidth="true"
+                       Disabled="_isBusy">
+                @if (_isBusy)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                    <span>Signing in…</span>
+                }
+                else
+                {
+                    <span>Sign in</span>
+                }
+            </MudButton>
+        </MudStack>
+    </EditForm>
+</MudPaper>
+
+<MudText Typo="Typo.body2" Align="Align.Center" Class="mt-4">
+    New to RangePass? <MudLink Href="register" Typo="Typo.body2" Underline="Underline.Always" Class="font-weight-bold">Create an account</MudLink>
+</MudText>
+
+@code {
+    private readonly SignInForm _form = new();
+    private bool _isBusy;
+    private bool _showPassword;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitializeAsync();
+        if (Auth.IsSignedIn)
+            Navigation.NavigateTo("", replace: true);
+    }
+
+    private async Task SignInAsync()
+    {
+        _isBusy = true;
+        _error = null;
+
+        var result = await Auth.SignInAsync(_form.Email, _form.Password);
+
+        _isBusy = false;
+        if (result.Succeeded)
+            Navigation.NavigateTo("", replace: true);
+        else
+            _error = result.Error;
+    }
+
+    private sealed class SignInForm
+    {
+        [Required(ErrorMessage = "Enter your email.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter your password.")]
+        public string Password { get; set; } = "";
+    }
+}

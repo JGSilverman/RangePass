@@ -1,82 +1,77 @@
-﻿@page "/"
-@inject MicrosoftIdentityAuthService Auth
+@page "/"
+@inject AuthService Auth
+@inject NavigationManager Navigation
 @implements IDisposable
 
-@if (!Auth.IsConfigured)
+@if (!Auth.IsSignedIn)
 {
-    <main class="auth-shell">
-        <section class="auth-panel">
-            <p class="eyebrow">RANGEPASS</p>
-            <h1>Sign in to your range journal</h1>
-            <p class="muted">Configure the Microsoft identity app registration before this client can authenticate.</p>
-            <div class="setup-note">Development setup required</div>
-        </section>
-    </main>
-}
-else if (!Auth.IsSignedIn)
-{
-    <main class="auth-shell">
-        <section class="auth-panel">
-            <p class="eyebrow">RANGEPASS</p>
-            <h1>Keep every visit in one place</h1>
-            <p class="muted">A private journal for your range visits and supporting evidence.</p>
-            <button class="primary-button" @onclick="SignInAsync" disabled="@_isSigningIn">
-                @( _isSigningIn ? "Opening sign-in…" : "Sign in with Microsoft" )
-            </button>
-            @if (!string.IsNullOrWhiteSpace(_error))
-            {
-                <p class="error-text">@_error</p>
-            }
-        </section>
-    </main>
+    <MudStack AlignItems="AlignItems.Center" Class="py-12">
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+    </MudStack>
 }
 else
 {
-    <main class="journal-shell">
-        <header class="journal-header">
-            <div>
-                <p class="eyebrow">RANGEPASS</p>
-                <h1>Good to see you</h1>
-            </div>
-            <button class="icon-button" title="Sign out" @onclick="SignOutAsync">Sign out</button>
-        </header>
+    <div class="mb-4">
+        <MudText Typo="Typo.h4">Good to see you</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Auth.Email</MudText>
+    </div>
 
-        <section class="visit-card">
-            <h2>Start a range visit</h2>
-            <label>
-                Range
-                <input @bind="_rangeName" placeholder="Range name" />
-            </label>
-            <div class="field-grid">
-                <label>
-                    Date
-                    <input type="date" @bind="_visitDate" />
-                </label>
-                <label>
-                    Rounds
-                    <input type="number" min="0" @bind="_rounds" />
-                </label>
-            </div>
-            <label>
-                Notes
-                <textarea @bind="_notes" placeholder="Optional" rows="3"></textarea>
-            </label>
-            <button class="primary-button" @onclick="SaveVisit">Save visit</button>
-        </section>
+    <MudCard Outlined="true">
+        <MudCardHeader>
+            <CardHeaderContent>
+                <MudText Typo="Typo.h6">Start a range visit</MudText>
+            </CardHeaderContent>
+        </MudCardHeader>
+        <MudCardContent>
+            <MudStack Spacing="4">
+                <MudTextField @bind-Value="_rangeName"
+                              Label="Range"
+                              Placeholder="Range name"
+                              Variant="Variant.Outlined" />
 
-        @if (!string.IsNullOrWhiteSpace(_savedMessage))
-        {
-            <p class="saved-message">@_savedMessage</p>
-        }
-    </main>
+                <MudGrid Spacing="3">
+                    <MudItem xs="12" sm="7">
+                        <MudDatePicker @bind-Date="_visitDate"
+                                       Label="Date"
+                                       Variant="Variant.Outlined"
+                                       MaxDate="DateTime.Today" />
+                    </MudItem>
+                    <MudItem xs="12" sm="5">
+                        <MudNumericField @bind-Value="_rounds"
+                                         Label="Rounds"
+                                         Min="0"
+                                         Variant="Variant.Outlined" />
+                    </MudItem>
+                </MudGrid>
+
+                <MudTextField @bind-Value="_notes"
+                              Label="Notes"
+                              Placeholder="Optional"
+                              Lines="3"
+                              Variant="Variant.Outlined" />
+            </MudStack>
+        </MudCardContent>
+        <MudCardActions Class="px-4 pb-4">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Secondary"
+                       Size="Size.Large"
+                       FullWidth="true"
+                       OnClick="SaveVisit">
+                Save visit
+            </MudButton>
+        </MudCardActions>
+    </MudCard>
+
+    @if (!string.IsNullOrWhiteSpace(_savedMessage))
+    {
+        <MudAlert Severity="Severity.Info" Class="mt-4">@_savedMessage</MudAlert>
+    }
 }
 
 @code {
-    private bool _isSigningIn;
-    private string? _error;
     private string? _savedMessage;
     private string _rangeName = "";
-    private DateTime _visitDate = DateTime.Today;
+    private DateTime? _visitDate = DateTime.Today;
     private int _rounds;
     private string _notes = "";
 
@@ -84,24 +79,22 @@ else
     {
         Auth.AuthenticationChanged += OnAuthenticationChanged;
         await Auth.InitializeAsync();
+        RedirectIfSignedOut();
     }
 
     private void OnAuthenticationChanged()
     {
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            RedirectIfSignedOut();
+            StateHasChanged();
+        });
     }
 
-    private async Task SignInAsync()
+    private void RedirectIfSignedOut()
     {
-        _isSigningIn = true;
-        _error = null;
-        _error = await Auth.SignInAsync();
-        _isSigningIn = false;
-    }
-
-    private async Task SignOutAsync()
-    {
-        _error = await Auth.SignOutAsync();
+        if (!Auth.IsSignedIn)
+            Navigation.NavigateTo("login", replace: true);
     }
 
     private void SaveVisit()
