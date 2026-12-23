@@ -1,0 +1,140 @@
+@page "/armory"
+@inject AuthService Auth
+@inject FirearmsApiClient FirearmsApi
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@if (!Auth.IsSignedIn || _isLoading)
+{
+    <MudStack AlignItems="AlignItems.Center" Class="py-12">
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+    </MudStack>
+}
+else
+{
+    <MudText Typo="Typo.h4" Class="mb-1">Armory</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-5">
+        @if (_firearms.Count == 0)
+        {
+            <span>Add the firearms you train with.</span>
+        }
+        else
+        {
+            <span>@_firearms.Count @(_firearms.Count == 1 ? "firearm" : "firearms")</span>
+        }
+    </MudText>
+
+    @if (_loadError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">
+            @_loadError
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="LoadAsync" Class="ml-2">
+                Try again
+            </MudButton>
+        </MudAlert>
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            @foreach (var firearm in _firearms)
+            {
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="pa-4" Style="height: 100%">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                            <div style="width: 56px; height: 40px; border-radius: 6px; background: #E8EBF2; display: grid; place-items: center; flex-shrink: 0;">
+                                <MudIcon Icon="@AppIcons.Handgun" Color="Color.Primary" aria-hidden="true" />
+                            </div>
+                            <div style="min-width: 0">
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold" Style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                    @firearm.DisplayName
+                                </MudText>
+                                @if (!string.IsNullOrWhiteSpace(firearm.Nickname))
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        @firearm.Make @firearm.Model
+                                    </MudText>
+                                }
+                            </div>
+                        </MudStack>
+                    </MudPaper>
+                </MudItem>
+            }
+
+            <MudItem xs="12" sm="6">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.AddCircle"
+                           FullWidth="true"
+                           OnClick="AddFirearmAsync"
+                           Style="height: 100%; min-height: 72px; border-style: dashed; text-transform: none; font-size: 1rem;">
+                    Add a firearm
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    }
+}
+
+@code {
+    private List<Firearm> _firearms = [];
+    private bool _isLoading = true;
+    private string? _loadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Auth.AuthenticationChanged += OnAuthenticationChanged;
+        await Auth.InitializeAsync();
+
+        if (!Auth.IsSignedIn)
+        {
+            Navigation.NavigateTo("login", replace: true);
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _loadError = null;
+
+        var result = await FirearmsApi.GetMyFirearmsAsync();
+
+        _isLoading = false;
+        if (result.Succeeded)
+            _firearms = result.Value!.OrderBy(f => f.CreatedAtUtc).ToList();
+        else
+            _loadError = result.Error;
+    }
+
+    private async Task AddFirearmAsync()
+    {
+        var options = new DialogOptions
+        {
+            // Full screen on phones; a normal-sized dialog on larger screens.
+            FullScreen = DeviceInfo.Idiom == DeviceIdiom.Phone,
+            FullWidth = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            CloseButton = true,
+            BackdropClick = false
+        };
+
+        var dialog = await DialogService.ShowAsync<AddFirearmDialog>("Add a firearm", options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: Firearm added })
+            _firearms.Add(added);
+    }
+
+    private void OnAuthenticationChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            if (!Auth.IsSignedIn)
+                Navigation.NavigateTo("login", replace: true);
+        });
+    }
+
+    public void Dispose() => Auth.AuthenticationChanged -= OnAuthenticationChanged;
+}

@@ -21,6 +21,7 @@ public static class MauiProgram
 
 		builder.Services.AddSingleton(ApiOptions.Load());
 		builder.Services.AddSingleton<AuthService>();
+		builder.Services.AddSingleton<FirearmsApiClient>();
 
 #if DEBUG
 		builder.Services.AddBlazorWebViewDeveloperTools();

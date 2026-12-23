@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RangePass.Api.Data;
 using RangePass.Api.DataAccess;
+using RangePass.Api.Firearms;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,7 +25,11 @@ var serverVersion = string.IsNullOrWhiteSpace(configuredServerVersion)
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseMySql(connectionString, serverVersion));
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IRepository<ApplicationUser>, UsersRepository>();
+builder.Services.AddScoped<IRepository<UserFirearm>, UserFirearmsRepository>();
+builder.Services.AddScoped<RolesRepository>();
+builder.Services.AddScoped<UserRolesRepository>();
 
 builder.Services.AddAuthorization();
 
@@ -124,6 +129,8 @@ v1.MapGet("/me", async (ClaimsPrincipal principal, UserManager<ApplicationUser> 
     .WithSummary("Profile of the signed-in user")
     .Produces<CurrentUserResponse>()
     .Produces(StatusCodes.Status401Unauthorized);
+
+v1.MapUserFirearmEndpoints();
 
 app.Run();
 

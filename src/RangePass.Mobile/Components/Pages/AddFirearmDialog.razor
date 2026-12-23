@@ -1,0 +1,139 @@
+@using System.ComponentModel.DataAnnotations
+@inject FirearmsApiClient FirearmsApi
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Add a firearm</MudText>
+    </TitleContent>
+    <DialogContent>
+        <EditForm Model="_form" OnValidSubmit="SaveAsync" id="add-firearm-form" FormName="add-firearm">
+            <DataAnnotationsValidator />
+            <MudStack Spacing="3" Class="pb-2">
+                <MudTextField @bind-Value="_form.Make"
+                              For="() => _form.Make"
+                              Label="Make"
+                              Immediate="true"
+                              OnlyValidateIfDirty="true"
+                              Placeholder="e.g. Glock"
+                              Variant="Variant.Outlined"
+                              Error="@HasServerError(nameof(NewFirearm.Make))"
+                              ErrorText="@ServerError(nameof(NewFirearm.Make))" />
+
+                <MudTextField @bind-Value="_form.Model"
+                              For="() => _form.Model"
+                              Label="Model"
+                              Immediate="true"
+                              OnlyValidateIfDirty="true"
+                              Placeholder="e.g. 19 Gen 5"
+                              Variant="Variant.Outlined"
+                              Error="@HasServerError(nameof(NewFirearm.Model))"
+                              ErrorText="@ServerError(nameof(NewFirearm.Model))" />
+
+                <MudTextField @bind-Value="_form.Nickname"
+                              For="() => _form.Nickname"
+                              Label="Nickname"
+                              OnlyValidateIfDirty="true"
+                              HelperText="Optional"
+                              Placeholder="e.g. Carry gun"
+                              Variant="Variant.Outlined"
+                              Error="@HasServerError(nameof(NewFirearm.Nickname))"
+                              ErrorText="@ServerError(nameof(NewFirearm.Nickname))" />
+
+                <MudTextField @bind-Value="_form.SerialNumber"
+                              For="() => _form.SerialNumber"
+                              Label="Serial number"
+                              OnlyValidateIfDirty="true"
+                              HelperText="Optional. Visible only to you."
+                              Variant="Variant.Outlined"
+                              Error="@HasServerError(nameof(NewFirearm.SerialNumber))"
+                              ErrorText="@ServerError(nameof(NewFirearm.SerialNumber))" />
+
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+                }
+            </MudStack>
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_isSaving">Cancel</MudButton>
+        <MudButton ButtonType="ButtonType.Submit"
+                   form="add-firearm-form"
+                   Variant="Variant.Filled"
+                   Color="Color.Secondary"
+                   Disabled="@(!CanSubmit)">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                <span>Adding…</span>
+            }
+            else
+            {
+                <span>Add to Armory</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = default!;
+
+    private readonly FirearmForm _form = new();
+    private IReadOnlyDictionary<string, string[]> _fieldErrors = new Dictionary<string, string[]>();
+    private bool _isSaving;
+    private string? _error;
+
+    // Like the required fields, the button stays disabled until Make and Model are filled in.
+    private bool CanSubmit =>
+        !_isSaving && !string.IsNullOrWhiteSpace(_form.Make) && !string.IsNullOrWhiteSpace(_form.Model);
+
+    private bool HasServerError(string field) => _fieldErrors.ContainsKey(field);
+
+    private string? ServerError(string field) =>
+        _fieldErrors.TryGetValue(field, out var messages) ? string.Join(" ", messages) : null;
+
+    private async Task SaveAsync()
+    {
+        _isSaving = true;
+        _error = null;
+        _fieldErrors = new Dictionary<string, string[]>();
+
+        var result = await FirearmsApi.CreateAsync(new NewFirearm(
+            _form.Make.Trim(),
+            _form.Model.Trim(),
+            string.IsNullOrWhiteSpace(_form.SerialNumber) ? null : _form.SerialNumber.Trim(),
+            string.IsNullOrWhiteSpace(_form.Nickname) ? null : _form.Nickname.Trim()));
+
+        _isSaving = false;
+
+        if (result.Succeeded)
+        {
+            Dialog.Close(DialogResult.Ok(result.Value));
+            return;
+        }
+
+        _error = result.Error;
+        _fieldErrors = result.FieldErrors;
+    }
+
+    private void Cancel() => Dialog.Cancel();
+
+    // Limits match the API's.
+    private sealed class FirearmForm
+    {
+        [Required(ErrorMessage = "Enter the make.")]
+        [MaxLength(100, ErrorMessage = "Use 100 characters or fewer.")]
+        public string Make { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter the model.")]
+        [MaxLength(100, ErrorMessage = "Use 100 characters or fewer.")]
+        public string Model { get; set; } = "";
+
+        [MaxLength(100, ErrorMessage = "Use 100 characters or fewer.")]
+        public string? Nickname { get; set; }
+
+        [MaxLength(64, ErrorMessage = "Use 64 characters or fewer.")]
+        public string? SerialNumber { get; set; }
+    }
+}
