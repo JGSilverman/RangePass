@@ -3,4 +3,7 @@
     <Project Path="src/RangePass.Api/RangePass.Api.csproj" />
     <Project Path="src/RangePass.Mobile/RangePass.Mobile.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RangePass.Api.Tests/RangePass.Api.Tests.csproj" />
+  </Folder>
 </Solution>

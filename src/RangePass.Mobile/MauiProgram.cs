@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
+using MudBlazor.Services;
 using RangePass.Mobile.Services;
 
 namespace RangePass.Mobile;
@@ -16,10 +17,10 @@ public static class MauiProgram
 			});
 
 		builder.Services.AddMauiBlazorWebView();
+		builder.Services.AddMudServices();
 
-		var identityOptions = MicrosoftIdentityOptions.Load();
-		builder.Services.AddSingleton(identityOptions);
-		builder.Services.AddSingleton<MicrosoftIdentityAuthService>();
+		builder.Services.AddSingleton(ApiOptions.Load());
+		builder.Services.AddSingleton<AuthService>();
 
 #if DEBUG
 		builder.Services.AddBlazorWebViewDeveloperTools();

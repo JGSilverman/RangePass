@@ -1,0 +1,108 @@
+@page "/register"
+@using System.ComponentModel.DataAnnotations
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<MudText Typo="Typo.h4" Class="mb-2">Create your account</MudText>
+<MudText Typo="Typo.body1" Class="mud-text-secondary mb-6">
+    Your visits and evidence stay private unless you choose to export or share them.
+</MudText>
+
+<MudPaper Outlined="true" Class="pa-6">
+    <EditForm Model="_form" OnValidSubmit="RegisterAsync" FormName="register">
+        <DataAnnotationsValidator />
+        <MudStack Spacing="4">
+            <MudTextField @bind-Value="_form.Email"
+                          For="() => _form.Email"
+                          Label="Email"
+                          InputType="InputType.Email"
+                          Variant="Variant.Outlined"
+                          autocomplete="email" />
+
+            <MudTextField @bind-Value="_form.Password"
+                          For="() => _form.Password"
+                          Label="Password"
+                          HelperText="At least 8 characters, with upper and lower case letters, a number and a symbol."
+                          InputType="@PasswordInputType"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@PasswordToggleIcon"
+                          AdornmentAriaLabel="@(_showPassword ? "Hide passwords" : "Show passwords")"
+                          OnAdornmentClick="() => _showPassword = !_showPassword"
+                          autocomplete="new-password" />
+
+            <MudTextField @bind-Value="_form.ConfirmPassword"
+                          For="() => _form.ConfirmPassword"
+                          Label="Confirm password"
+                          InputType="@PasswordInputType"
+                          Variant="Variant.Outlined"
+                          autocomplete="new-password" />
+
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+            }
+
+            <MudButton ButtonType="ButtonType.Submit"
+                       Variant="Variant.Filled"
+                       Color="Color.Secondary"
+                       Size="Size.Large"
+                       FullWidth="true"
+                       Disabled="_isBusy">
+                @if (_isBusy)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                    <span>Creating account…</span>
+                }
+                else
+                {
+                    <span>Create account</span>
+                }
+            </MudButton>
+        </MudStack>
+    </EditForm>
+</MudPaper>
+
+<MudText Typo="Typo.body2" Align="Align.Center" Class="mt-4">
+    Already have an account? <MudLink Href="login" Typo="Typo.body2" Underline="Underline.Always" Class="font-weight-bold">Sign in</MudLink>
+</MudText>
+
+@code {
+    private readonly RegisterForm _form = new();
+    private bool _isBusy;
+    private bool _showPassword;
+    private string? _error;
+
+    private InputType PasswordInputType => _showPassword ? InputType.Text : InputType.Password;
+    private string PasswordToggleIcon => _showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility;
+
+    private async Task RegisterAsync()
+    {
+        _isBusy = true;
+        _error = null;
+
+        // The server enforces the password policy; its messages are shown if it rejects the request.
+        var result = await Auth.RegisterAsync(_form.Email.Trim(), _form.Password);
+
+        _isBusy = false;
+        if (result.Succeeded)
+            Navigation.NavigateTo("", replace: true);
+        else
+            _error = result.Error;
+    }
+
+    private sealed class RegisterForm
+    {
+        [Required(ErrorMessage = "Enter your email.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Choose a password.")]
+        [MinLength(8, ErrorMessage = "Use at least 8 characters.")]
+        public string Password { get; set; } = "";
+
+        [Required(ErrorMessage = "Confirm your password.")]
+        [Compare(nameof(Password), ErrorMessage = "Passwords don't match.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}
